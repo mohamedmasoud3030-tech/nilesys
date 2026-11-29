@@ -30,3 +30,56 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
       - run: npx vitest run engines apps
+
+  postgres-tests:
+    name: Full suite on real PostgreSQL (nothing skipped)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      # The *.pg.test.ts suites self-skip when NILE_TEST_PG_ADMIN_URL is unset,
+      # which is how 33 assertions (RLS, SKU races, refund and shift-close
+      # concurrency, demo-audit CLI) never ran in CI before.
+      - name: Run the whole suite against a disposable PostgreSQL 16
+        env:
+          NILE_TEST_PG_ADMIN_URL: postgres://postgres:postgres@127.0.0.1:5433/postgres
+        run: |
+          npx vitest run --reporter=json --outputFile=vitest-report.json || echo "vitest exited $?"
+      - name: Fail on any failed or skipped test
+        if: always()
+        run: |
+          set -euo pipefail
+          test -f vitest-report.json || { echo "no vitest report: the suite did not run"; exit 1; }
+          node -e '
+            const r = require("./vitest-report.json");
+            console.log(`tests ${r.numPassedTests}/${r.numTotalTests} · files ${r.numPassedTestSuites}/${r.numTotalTestSuites} · skipped ${r.numPendingTests} · failed ${r.numFailedTests}`);
+            if (!r.success || r.numFailedTests || r.numPendingTests || r.numPendingTestSuites) {
+              console.error("this job requires every test to run and pass on a real PostgreSQL");
+              process.exit(1);
+            }
+          '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vitest-report
+          path: vitest-report.json
