@@ -27,7 +27,10 @@ Requires Node.js 20 or newer.
 ```bash
 npm ci
 npm run typecheck
-npm test              # engines, RLS invariants, end-to-end sale path (PGlite, in-process PostgreSQL)
+npm test              # engines, RLS, end-to-end sale path (PGlite; 33 PostgreSQL-only tests skip here)
+npm run test:pg       # whole suite on a disposable real PostgreSQL (no test skipped); same as CI job postgres-tests
+npm run test:browser  # real-browser cashier acceptance; needs a running API, see header of tools/ui-pos.mjs
+                      # (FLOWS=manager,cashier,... picks flows; SHOTS_DIR=/tmp/shots keeps screenshots out of the repo)
 npm run api:dev       # API on :3000 with the demo tenant (PGlite on disk under apps/api/.local)
 npm run api:smoke     # against a running API: cashier login → sale → receipt
 npm run db:generate   # regenerate migrations after a schema change; then `npx drizzle-kit check`

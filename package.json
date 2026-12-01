@@ -16,7 +16,9 @@
     "api:provision": "tsx apps/api/scripts/provision-tenant.ts",
     "api:audit-demo": "tsx apps/api/scripts/audit-demo.ts",
     "db:generate": "drizzle-kit generate",
-    "test:e2e": "vitest run apps"
+    "test:e2e": "vitest run apps",
+    "test:pg": "bash tools/local-pg-pgserver.sh test",
+    "test:browser": "node tools/ui-pos.mjs"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.7",

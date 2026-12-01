@@ -15,7 +15,7 @@ import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const BASE = process.env.BASE ?? 'http://localhost:3000';
-const SHOTS = fileURLToPath(new URL('../docs/pos-ui/screenshots/', import.meta.url));
+const SHOTS = process.env.SHOTS_DIR ? process.env.SHOTS_DIR.replace(/\/?$/, '/') : fileURLToPath(new URL('../docs/pos-ui/screenshots/', import.meta.url));
 mkdirSync(SHOTS, { recursive: true });
 
 async function launchBrowser() {
@@ -570,7 +570,10 @@ async function flowCatalogAdminInner() {
 
 /* متصفح جديد لكل تدفق: كروميوم المدمج (sparticuz) أحادي العملية وقد يسقط
    بين الصفحات الطويلة — العزل يجعل أي سقوط فشلًا مسجلًا لا انهيار تشغيل. */
-for (const [name, flow] of [['المدير', flowManager], ['الكاشير', flowCashier], ['الشبكة', flowNetworkSafety], ['الأجهزة/المصالحة', flowCrossDeviceInner], ['إدارة الأصناف', flowCatalogAdminInner]]) {
+/* FLOWS=manager,cashier,network,device,catalog يشغّل تدفقات محددة (الافتراضي: الكل). */
+const ALL_FLOWS = [['manager', flowManager], ['cashier', flowCashier], ['network', flowNetworkSafety], ['device', flowCrossDeviceInner], ['catalog', flowCatalogAdminInner]];
+const picked = (process.env.FLOWS ?? '').split(',').filter(Boolean);
+for (const [name, flow] of ALL_FLOWS.filter(([n]) => picked.length === 0 || picked.includes(n))) {
   try { await flow(); }
   catch (e) { ok(`اكتمال تدفق ${name} دون استثناء`, false, String(e).slice(0, 300)); }
 }
